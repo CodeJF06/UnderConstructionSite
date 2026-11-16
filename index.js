@@ -4,6 +4,101 @@ import { DurableObject } from "cloudflare:workers";
 // Alles darüber kann nicht gespielt worden sein.
 const MAX_SCORE = 14 * 14 - 3;
 
+// ---------------------------------------------------------------------------
+// Snake-Kern: die komplette Spiellogik ohne DOM. Der Server nutzt ihn zum
+// Nachspielen eingereichter Runden, und derselbe Quelltext wird beim Ausliefern
+// in die Seite eingesetzt (siehe PAGE_HTML). Browser und Server rechnen dadurch
+// garantiert identisch. Keine Backticks/"${" verwenden und nichts von außen
+// referenzieren, weil der Quelltext per toString() übertragen wird.
+// ---------------------------------------------------------------------------
+function createSnakeCore() {
+  var N = 14;
+  var DIRS = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
+  function hasDir(d) { return Object.prototype.hasOwnProperty.call(DIRS, d); }
+
+  // mulberry32: kleiner, deterministischer Zufallsgenerator aus einem 32-Bit-Seed
+  function makeRng(seed) {
+    var a = seed >>> 0;
+    return function () {
+      a = (a + 0x6D2B79F5) >>> 0;
+      var t = a;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  // Futter auf ein zufälliges freies Feld; false, wenn das Feld voll ist (gewonnen)
+  function placeFood(g) {
+    var taken = new Uint8Array(N * N);
+    for (var i = 0; i < g.snake.length; i++) taken[g.snake[i].y * N + g.snake[i].x] = 1;
+    var free = [];
+    for (var c = 0; c < N * N; c++) if (!taken[c]) free.push(c);
+    if (!free.length) { g.food = null; return false; }
+    var pick = free[Math.floor(g.rand() * free.length)];
+    g.food = { x: pick % N, y: Math.floor(pick / N) };
+    return true;
+  }
+  function newGame(seed) {
+    var g = {
+      rand: makeRng(seed),
+      snake: [{ x: 5, y: 7 }, { x: 4, y: 7 }, { x: 3, y: 7 }],
+      dir: { x: 1, y: 0 },
+      food: null, score: 0, tick: 0, over: false, won: false
+    };
+    placeFood(g);
+    return g;
+  }
+  // Ein Spielzug. d = neue Richtung für diesen Zug oder null.
+  function step(g, d) {
+    if (g.over) return 'over';
+    if (d) {
+      if (!hasDir(d)) return 'invalid';
+      var v = DIRS[d];
+      if (v[0] === -g.dir.x && v[1] === -g.dir.y) return 'invalid'; // keine 180°-Wende
+      g.dir = { x: v[0], y: v[1] };
+    }
+    g.tick++;
+    var head = { x: g.snake[0].x + g.dir.x, y: g.snake[0].y + g.dir.y };
+    var dead = head.x < 0 || head.y < 0 || head.x >= N || head.y >= N;
+    for (var i = 0; i < g.snake.length && !dead; i++) {
+      if (g.snake[i].x === head.x && g.snake[i].y === head.y) dead = true;
+    }
+    if (dead) { g.over = true; return 'dead'; }
+    g.snake.unshift(head);
+    if (g.food && head.x === g.food.x && head.y === g.food.y) {
+      g.score++;
+      if (!placeFood(g)) { g.over = true; g.won = true; return 'won'; }
+    } else {
+      g.snake.pop();
+    }
+    return 'ok';
+  }
+  // Spielt eine Runde aus Seed + Zügen [[zug, richtung], ...] bis zum Ende nach.
+  function replay(seed, moves, maxTicks) {
+    var g = newGame(seed);
+    var mi = 0;
+    while (!g.over) {
+      if (g.tick >= maxTicks) return { error: 'game too long' };
+      var d = null;
+      if (mi < moves.length && moves[mi][0] === g.tick) { d = moves[mi][1]; mi++; }
+      if (step(g, d) === 'invalid') return { error: 'invalid move' };
+    }
+    if (mi !== moves.length) return { error: 'moves after game end' };
+    return { score: g.score, ticks: g.tick, won: g.won };
+  }
+  return { N: N, DIRS: DIRS, newGame: newGame, step: step, replay: replay };
+}
+const snakeCore = createSnakeCore();
+
+// Regeln für eingereichte Runden
+const GAME_TTL_MS = 60 * 60 * 1000;          // eine Runde muss binnen 60 min eingereicht werden
+const CLAIM_TTL_MS = 30 * 60 * 1000;         // Leaderboard-Eintrag binnen 30 min nach Rundenende
+const MAX_PAUSES = 5;                        // mehr Pausen -> Runde zählt nicht
+const RATE_LIMIT_WINDOW_MS = 10 * 60 * 1000; // Spam-Bremse: höchstens ...
+const RATE_LIMIT_MAX_STARTS = 60;            // ... 60 Rundenstarts pro IP in 10 min
+const MAX_FINISH_BODY_BYTES = 2 * 1024 * 1024;
+const VALID_DIRS = new Set(["up", "down", "left", "right"]);
+
 // Hinweis: Das Client-Script unten nutzt bewusst keine Backticks und kein "${...}",
 // damit es sicher in diesem Template-Literal stehen kann.
 const HTML = `<!DOCTYPE html>
@@ -120,7 +215,8 @@ const HTML = `<!DOCTYPE html>
       border-radius: 8px;
       touch-action: none;
     }
-    .score { margin: .6rem 0 .4rem; font-size: .85rem; color: var(--muted); }
+    .score { margin: .6rem 0 .2rem; font-size: .85rem; color: var(--muted); }
+    .game-note { min-height: 1.1em; margin: 0 0 .3rem; font-size: .72rem; color: var(--muted); }
     .pad {
       display: grid;
       grid-template-columns: repeat(3, 48px);
@@ -241,6 +337,7 @@ const HTML = `<!DOCTYPE html>
       <div id="game">
         <canvas id="board" width="280" height="280"></canvas>
         <div class="score" id="score">Punkte: 0</div>
+        <div class="game-note" id="gameNote"></div>
         <div class="pad">
           <button class="up" data-d="up" aria-label="hoch">▲</button>
           <button class="left" data-d="left" aria-label="links">◀</button>
@@ -275,6 +372,7 @@ const HTML = `<!DOCTYPE html>
   </div>
 
   <script>
+  /*SNAKE_CORE*/
   (function () {
     // ---- Besucherzähler ----
     // Pro Browser-Sitzung wird nur einmal gezählt (Reload zählt nicht doppelt).
@@ -367,7 +465,7 @@ const HTML = `<!DOCTYPE html>
     }
     tick();
 
-    // ---- Spielkonfiguration (vom Admin einstellbar) ----
+    // ---- Spielkonfiguration (Fallback, falls der Server keine Runde vergeben kann) ----
     var snakeTickMs = 140;
     fetch('/api/config').then(function (r) { return r.json(); })
       .then(function (d) { if (d && d.snakeTickMs) snakeTickMs = d.snakeTickMs; })
@@ -390,6 +488,15 @@ const HTML = `<!DOCTYPE html>
       try { var raw = localStorage.getItem(LB_KEY); return raw ? JSON.parse(raw) : null; } catch (e) { return null; }
     }
     function setPrefs(p) { try { localStorage.setItem(LB_KEY, JSON.stringify(p)); } catch (e) {} }
+    function postJson(path, body) {
+      return fetch(path, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(body || {})
+      }).then(function (r) {
+        return r.json().catch(function () { return {}; }).then(function (d) { return { ok: r.ok, data: d || {} }; });
+      });
+    }
 
     function renderLeaderboard(entries) {
       var list = document.getElementById('lbList');
@@ -416,14 +523,25 @@ const HTML = `<!DOCTYPE html>
         .then(function (d) { renderLeaderboard(d && d.entries); })
         .catch(function () {});
     }
-    function submitScore(sc, optIn, nickname) {
-      fetch('/api/score', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ clientId: getClientId(), nickname: nickname, score: sc, optIn: optIn })
-      }).then(function (r) { return r.json(); })
-        .then(function (d) { if (d && d.entries) renderLeaderboard(d.entries); })
-        .catch(function () {});
+
+    // Letzte beendete Runde: { gameId, verified: Promise<{ok, score}>, claimed }
+    var lastRound = null;
+    // Eintrag senden. Punkte kommen nur aus einer vom Server bestätigten Runde;
+    // ohne bestätigte Runde wird nur der Name geändert bzw. der Eintrag entfernt.
+    function claimScore(optIn, nickname) {
+      var body = { clientId: getClientId(), nickname: nickname, optIn: optIn };
+      function send(gameId) {
+        if (gameId) body.gameId = gameId;
+        return postJson('/api/score', body).then(function (res) {
+          if (res.ok && res.data.entries) renderLeaderboard(res.data.entries);
+        }).catch(function () {});
+      }
+      var round = lastRound;
+      if (optIn && round && round.gameId && !round.claimed) {
+        round.claimed = true;
+        return round.verified.then(function (v) { return send(v && v.ok ? round.gameId : null); });
+      }
+      return send(null);
     }
 
     var lbForm = document.getElementById('lbForm');
@@ -444,14 +562,14 @@ const HTML = `<!DOCTYPE html>
     document.getElementById('lbOptIn').addEventListener('click', function () {
       var nickname = (lbNickname.value || '').trim().slice(0, 20) || 'Anonym';
       setPrefs({ optIn: true, nickname: nickname });
-      submitScore(pendingScore, true, nickname);
+      claimScore(true, nickname);
       closeLbForm();
     });
     document.getElementById('lbOptOut').addEventListener('click', function () {
       var prefs = getPrefs();
       var nickname = (prefs && prefs.nickname) || 'Anonym';
       setPrefs({ optIn: false, nickname: nickname });
-      submitScore(pendingScore, false, nickname);
+      claimScore(false, nickname);
       closeLbForm();
     });
     document.getElementById('lbGear').addEventListener('click', function () {
@@ -459,15 +577,16 @@ const HTML = `<!DOCTYPE html>
       openLbForm('settings');
     });
 
-    function handleGameOver(sc) {
+    function handleRoundEnd(roundInfo, sc, ranked) {
       pendingScore = sc;
+      lastRound = roundInfo;
       var prefs = getPrefs();
-      if (prefs) {
-        submitScore(sc, !!prefs.optIn, prefs.nickname || 'Anonym');
-      } else if (sc > 0) {
+      if (prefs && prefs.optIn) {
+        claimScore(true, prefs.nickname || 'Anonym');
+      } else if (!prefs && sc > 0 && ranked) {
         openLbForm('gameover');
       }
-      loadLeaderboard();
+      roundInfo.verified.then(loadLeaderboard);
     }
 
     // ---- Snake ----
@@ -475,97 +594,185 @@ const HTML = `<!DOCTYPE html>
     var canvas = document.getElementById('board');
     var ctx = canvas.getContext('2d');
     var scoreEl = document.getElementById('score');
-    var N = 14, S = canvas.width / N;
-    var snake, dir, nextDir, food, score, timer, running = false;
+    var noteEl = document.getElementById('gameNote');
+    var N = snakeCore.N, S = canvas.width / N;
+    var DIR_NAMES = { '0,-1': 'up', '0,1': 'down', '-1,0': 'left', '1,0': 'right' };
+    var MAX_PAUSES = 5;
+    var g = null;            // Spielzustand aus dem Snake-Kern
+    var round = null;        // { gameId, tickMs, moves, pauses, ranked }
+    var running = false, starting = false, paused = false;
+    var pendingDir = null, loopTimer = null, countdownTimer = null, nextAt = 0, pauseStart = 0;
 
-    function placeFood() {
-      while (true) {
-        var f = { x: Math.floor(Math.random() * N), y: Math.floor(Math.random() * N) };
-        var hit = false;
-        for (var i = 0; i < snake.length; i++) {
-          if (snake[i].x === f.x && snake[i].y === f.y) { hit = true; break; }
-        }
-        if (!hit) { food = f; return; }
-      }
-    }
-    function reset() {
-      snake = [{ x: 5, y: 7 }, { x: 4, y: 7 }, { x: 3, y: 7 }];
-      dir = { x: 1, y: 0 };
-      nextDir = dir;
-      score = 0;
-      scoreEl.textContent = 'Punkte: 0';
-      placeFood();
-    }
-    function draw(over) {
+    function setNote(t) { noteEl.textContent = t || ''; }
+    function curDirName() { return DIR_NAMES[g.dir.x + ',' + g.dir.y]; }
+
+    function draw(title, sub) {
       ctx.fillStyle = '#0b1220';
       ctx.fillRect(0, 0, canvas.width, canvas.height);
-      ctx.font = (S - 4) + 'px serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText('🔩', food.x * S + S / 2, food.y * S + S / 2 + 1);
-      for (var i = 0; i < snake.length; i++) {
-        ctx.fillStyle = i === 0 ? '#facc15' : '#f59e0b';
-        ctx.fillRect(snake[i].x * S + 1, snake[i].y * S + 1, S - 2, S - 2);
+      if (g) {
+        if (g.food) {
+          ctx.font = (S - 4) + 'px serif';
+          ctx.fillText('🔩', g.food.x * S + S / 2, g.food.y * S + S / 2 + 1);
+        }
+        for (var i = 0; i < g.snake.length; i++) {
+          ctx.fillStyle = i === 0 ? '#facc15' : '#f59e0b';
+          ctx.fillRect(g.snake[i].x * S + 1, g.snake[i].y * S + 1, S - 2, S - 2);
+        }
       }
-      if (over) {
+      if (title) {
         ctx.fillStyle = 'rgba(15,23,42,.8)';
         ctx.fillRect(0, 0, canvas.width, canvas.height);
         ctx.fillStyle = '#f8fafc';
         ctx.font = 'bold 20px system-ui, sans-serif';
-        ctx.fillText('Game over', canvas.width / 2, canvas.height / 2 - 10);
-        ctx.font = '14px system-ui, sans-serif';
-        ctx.fillText('Tippen / Taste für neue Runde', canvas.width / 2, canvas.height / 2 + 16);
+        ctx.fillText(title, canvas.width / 2, canvas.height / 2 - 10);
+        if (sub) {
+          ctx.font = '14px system-ui, sans-serif';
+          ctx.fillText(sub, canvas.width / 2, canvas.height / 2 + 16);
+        }
       }
     }
-    function step() {
-      dir = nextDir;
-      var head = { x: snake[0].x + dir.x, y: snake[0].y + dir.y };
-      var dead = head.x < 0 || head.y < 0 || head.x >= N || head.y >= N;
-      for (var i = 0; i < snake.length && !dead; i++) {
-        if (snake[i].x === head.x && snake[i].y === head.y) dead = true;
-      }
-      if (dead) {
-        clearInterval(timer);
-        running = false;
-        draw(true);
-        handleGameOver(score);
-        return;
-      }
-      snake.unshift(head);
-      if (head.x === food.x && head.y === food.y) {
-        score++;
-        scoreEl.textContent = 'Punkte: ' + score;
-        placeFood();
-      } else {
-        snake.pop();
-      }
-      draw(false);
+
+    // Neue Runde: der Server vergibt Spiel-ID, Seed (Futterpositionen) und Tempo.
+    function startRound() {
+      if (starting) return;
+      starting = true;
+      running = false;
+      stopLoop();
+      setNote('Neue Runde …');
+      postJson('/api/game/start')
+        .catch(function () { return { ok: false, data: {} }; })
+        .then(function (res) {
+          starting = false;
+          if (!game.classList.contains('open')) return;
+          var d = res.data || {};
+          if (res.ok && d.gameId) {
+            round = { gameId: d.gameId, tickMs: d.tickMs, moves: [], pauses: [], ranked: true };
+            setNote('');
+            beginRound(d.seed);
+          } else {
+            round = { gameId: null, tickMs: snakeTickMs, moves: [], pauses: [], ranked: false };
+            setNote(d.error === 'rate limited'
+              ? 'Viele Runden hintereinander – diese zählt nicht fürs Leaderboard.'
+              : 'Offline – diese Runde zählt nicht fürs Leaderboard.');
+            beginRound(Math.floor(Math.random() * 4294967296));
+          }
+        });
     }
-    function start() {
-      reset();
-      draw(false);
+    function beginRound(seed) {
+      g = snakeCore.newGame(seed);
+      pendingDir = null;
+      paused = false;
+      scoreEl.textContent = 'Punkte: 0';
+      draw();
       running = true;
-      clearInterval(timer);
-      timer = setInterval(step, snakeTickMs);
+      nextAt = performance.now() + round.tickMs;
+      schedule();
     }
+    // Driftfreie Schleife: jeder Zug ist an die echte Zeit gekoppelt, damit die
+    // Spieldauer exakt zur Zuganzahl passt (der Server prüft das).
+    function schedule() { loopTimer = setTimeout(loop, Math.max(0, nextAt - performance.now())); }
+    function stopLoop() {
+      clearTimeout(loopTimer); loopTimer = null;
+      clearTimeout(countdownTimer); countdownTimer = null;
+    }
+    function loop() {
+      if (!running || paused) return;
+      var d = null;
+      if (pendingDir && pendingDir !== curDirName()) {
+        d = pendingDir;
+        round.moves.push([g.tick, d]);
+      }
+      pendingDir = null;
+      snakeCore.step(g, d);
+      scoreEl.textContent = 'Punkte: ' + g.score;
+      if (g.over) { endRound(); return; }
+      draw();
+      nextAt += round.tickMs;
+      schedule();
+    }
+    function endRound() {
+      running = false;
+      stopLoop();
+      draw(g.won ? 'Gewonnen! 🏆' : 'Game over', 'Tippen / Taste für neue Runde');
+      var finished = round;
+      var verified;
+      if (finished.gameId && finished.ranked) {
+        verified = postJson('/api/game/finish', {
+          gameId: finished.gameId, moves: finished.moves, pauses: finished.pauses
+        }).then(function (res) {
+          if (!res.ok) setNote('Runde konnte nicht bestätigt werden – zählt nicht fürs Leaderboard.');
+          return { ok: res.ok, score: res.data.score };
+        }).catch(function () {
+          setNote('Runde konnte nicht bestätigt werden – zählt nicht fürs Leaderboard.');
+          return { ok: false };
+        });
+      } else {
+        verified = Promise.resolve({ ok: false });
+      }
+      handleRoundEnd({ gameId: finished.gameId, verified: verified, claimed: false }, g.score, !!(finished.gameId && finished.ranked));
+    }
+
+    // Auto-Pause, wenn der Tab in den Hintergrund geht; weiter mit 3-2-1-Countdown.
+    function pauseRound() {
+      if (!running) return;
+      if (paused) { clearTimeout(countdownTimer); draw('Pause', 'Geht weiter, wenn du zurück bist'); return; }
+      paused = true;
+      stopLoop();
+      pauseStart = performance.now();
+      draw('Pause', 'Geht weiter, wenn du zurück bist');
+    }
+    function resumeRound() {
+      if (!running || !paused) return;
+      clearTimeout(countdownTimer);
+      var n = 3;
+      (function count() {
+        if (!running || !paused || document.hidden) return;
+        if (n === 0) {
+          var ms = Math.round(performance.now() - pauseStart);
+          if (round.ranked) {
+            round.pauses.push([g.tick, ms]);
+            if (round.pauses.length > MAX_PAUSES) {
+              round.ranked = false;
+              setNote('Zu viele Pausen – diese Runde zählt nicht fürs Leaderboard.');
+            }
+          }
+          paused = false;
+          draw();
+          nextAt = performance.now() + round.tickMs;
+          schedule();
+          return;
+        }
+        draw(String(n), 'Weiter in …');
+        n--;
+        countdownTimer = setTimeout(count, 1000);
+      })();
+    }
+    document.addEventListener('visibilitychange', function () {
+      if (document.hidden) pauseRound(); else resumeRound();
+    });
+
     function turn(d) {
-      var map = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
-      var v = map[d];
-      if (!v) return;
-      if (!running) { if (game.classList.contains('open')) start(); return; }
-      if (v[0] === -dir.x && v[1] === -dir.y) return; // keine 180°-Wende
-      nextDir = { x: v[0], y: v[1] };
+      if (!Object.prototype.hasOwnProperty.call(snakeCore.DIRS, d)) return;
+      if (!running) { if (game.classList.contains('open') && !starting) startRound(); return; }
+      if (paused) return;
+      var v = snakeCore.DIRS[d];
+      if (v[0] === -g.dir.x && v[1] === -g.dir.y) return; // keine 180°-Wende
+      pendingDir = d;
     }
     function openGame() {
       game.classList.add('open');
-      start();
+      draw();
+      startRound();
       loadLeaderboard();
       game.scrollIntoView({ behavior: 'smooth', block: 'center' });
     }
     function closeGame() {
       game.classList.remove('open');
-      clearInterval(timer);
       running = false;
+      paused = false;
+      stopLoop();
       closeLbForm();
     }
 
@@ -614,6 +821,12 @@ const HTML = `<!DOCTYPE html>
   </script>
 </body>
 </html>`;
+
+// Hauptseite mit eingesetztem Snake-Kern (derselbe Code, den der Server zum Nachspielen nutzt)
+const PAGE_HTML = HTML.replace(
+  "/*SNAKE_CORE*/",
+  () => "var snakeCore = (" + createSnakeCore.toString() + ")();"
+);
 
 const ADMIN_HTML = `<!DOCTYPE html>
 <html lang="de">
@@ -929,6 +1142,12 @@ export class Counter extends DurableObject {
       "CREATE TABLE IF NOT EXISTS leaderboard (" +
       "client_id TEXT PRIMARY KEY, nickname TEXT NOT NULL, score INTEGER NOT NULL, updated_at INTEGER NOT NULL)"
     );
+    this.sql.exec(
+      "CREATE TABLE IF NOT EXISTS games (" +
+      "id TEXT PRIMARY KEY, seed INTEGER NOT NULL, tick_ms INTEGER NOT NULL, started_at INTEGER NOT NULL, " +
+      "ip TEXT NOT NULL, status TEXT NOT NULL, score INTEGER, finished_at INTEGER)"
+    );
+    this.sql.exec("CREATE INDEX IF NOT EXISTS games_ip_started ON games (ip, started_at)");
     this.sql.exec("CREATE TABLE IF NOT EXISTS config (key TEXT PRIMARY KEY, value TEXT NOT NULL)");
     this.sql.exec("INSERT OR IGNORE INTO config (key, value) VALUES ('snakeTickMs', '140')");
   }
@@ -976,19 +1195,86 @@ export class Counter extends DurableObject {
       "SELECT client_id, nickname, score, updated_at FROM leaderboard ORDER BY score DESC, updated_at ASC"
     ).toArray();
   }
-  async submitScore(clientId, nickname, score, optIn) {
+  // ---- Festung: Runden werden vom Server vergeben und nachgespielt ----
+  async startGame(ipHash) {
+    const now = Date.now();
+    this.sql.exec("DELETE FROM games WHERE started_at < ?", now - 24 * 60 * 60 * 1000);
+    const recent = this.sql.exec(
+      "SELECT COUNT(*) AS c FROM games WHERE ip = ? AND started_at > ?", ipHash, now - RATE_LIMIT_WINDOW_MS
+    ).one().c;
+    if (recent >= RATE_LIMIT_MAX_STARTS) return { error: "rate limited" };
+    const id = crypto.randomUUID();
+    const seed = crypto.getRandomValues(new Uint32Array(1))[0];
+    const tickMs = this.getConfig().snakeTickMs;
+    this.sql.exec(
+      "INSERT INTO games (id, seed, tick_ms, started_at, ip, status) VALUES (?, ?, ?, ?, ?, 'started')",
+      id, seed, tickMs, now, ipHash
+    );
+    return { gameId: id, seed, tickMs };
+  }
+
+  async finishGame(gameId, moves, pauses) {
+    const now = Date.now();
+    const rows = this.sql.exec(
+      "SELECT seed, tick_ms, started_at, status FROM games WHERE id = ?", gameId
+    ).toArray();
+    if (!rows.length) return { error: "unknown game" };
+    const gm = rows[0];
+    if (gm.status !== "started") return { error: "game already submitted" };
+
+    // Ab hier ist die Runde verbraucht, egal wie die Prüfung ausgeht (kein Durchprobieren).
+    const reject = (reason) => {
+      this.sql.exec("UPDATE games SET status = 'rejected', finished_at = ? WHERE id = ?", now, gameId);
+      return { error: reason };
+    };
+    const elapsed = now - gm.started_at;
+    if (elapsed > GAME_TTL_MS) return reject("game expired");
+
+    const maxTicks = Math.ceil(GAME_TTL_MS / gm.tick_ms) + 50;
+    const invalid = validateRound(moves, pauses, maxTicks);
+    if (invalid) return reject(invalid);
+
+    const result = snakeCore.replay(gm.seed, moves, maxTicks);
+    if (result.error) return reject(result.error);
+
+    // Zeitprüfung: aktive Spielzeit muss zur echten Dauer passen (Pausen abgezogen).
+    const pauseTotal = pauses.reduce((sum, p) => sum + p[1], 0);
+    const activeMs = result.ticks * gm.tick_ms;
+    if (elapsed < activeMs * 0.9 + pauseTotal - 2000) return reject("too fast");
+    if (elapsed > activeMs * 1.15 + pauseTotal + 5000) return reject("too slow");
+
+    this.sql.exec(
+      "UPDATE games SET status = 'verified', score = ?, finished_at = ? WHERE id = ?", result.score, now, gameId
+    );
+    return { score: result.score, ticks: result.ticks, won: result.won };
+  }
+
+  // Leaderboard-Eintrag: Punkte nur aus einer bestätigten Runde, Name jederzeit änderbar.
+  async claimScore(clientId, nickname, optIn, gameId) {
     if (!optIn) {
       this.sql.exec("DELETE FROM leaderboard WHERE client_id = ?", clientId);
-      return this.topScores();
+      return { entries: this.topScores() };
     }
-    const existing = this.sql.exec("SELECT score FROM leaderboard WHERE client_id = ?", clientId).toArray();
-    const best = existing.length ? Math.max(existing[0].score, score) : score;
-    this.sql.exec(
-      "INSERT INTO leaderboard (client_id, nickname, score, updated_at) VALUES (?, ?, ?, ?) " +
-      "ON CONFLICT(client_id) DO UPDATE SET nickname = excluded.nickname, score = excluded.score, updated_at = excluded.updated_at",
-      clientId, nickname, best, Date.now()
-    );
-    return this.topScores();
+    if (gameId) {
+      const now = Date.now();
+      const rows = this.sql.exec("SELECT status, score, finished_at FROM games WHERE id = ?", gameId).toArray();
+      if (!rows.length || rows[0].status !== "verified" || now - rows[0].finished_at > CLAIM_TTL_MS) {
+        return { error: "game not claimable" };
+      }
+      this.sql.exec("UPDATE games SET status = 'claimed' WHERE id = ?", gameId);
+      const score = rows[0].score;
+      const existing = this.sql.exec("SELECT score FROM leaderboard WHERE client_id = ?", clientId).toArray();
+      const best = existing.length ? Math.max(existing[0].score, score) : score;
+      this.sql.exec(
+        "INSERT INTO leaderboard (client_id, nickname, score, updated_at) VALUES (?, ?, ?, ?) " +
+        "ON CONFLICT(client_id) DO UPDATE SET nickname = excluded.nickname, score = excluded.score, updated_at = excluded.updated_at",
+        clientId, nickname, best, now
+      );
+    } else {
+      // Ohne Runde: nur den Namen eines bestehenden Eintrags ändern, Punkte bleiben unangetastet.
+      this.sql.exec("UPDATE leaderboard SET nickname = ? WHERE client_id = ?", nickname, clientId);
+    }
+    return { entries: this.topScores() };
   }
   async saveLeaderboardEntry(clientId, nickname, score) {
     const id = clientId || ("admin-" + crypto.randomUUID().slice(0, 8));
@@ -1051,6 +1337,31 @@ function sanitizeNickname(v) {
   const s = (typeof v === "string" ? v : "").trim().slice(0, 20);
   return s || "Anonym";
 }
+// Form der eingereichten Züge/Pausen prüfen, bevor nachgespielt wird.
+function validateRound(moves, pauses, maxTicks) {
+  if (!Array.isArray(moves) || moves.length > maxTicks) return "invalid moves";
+  let last = -1;
+  for (const m of moves) {
+    if (!Array.isArray(m) || m.length !== 2 || !Number.isInteger(m[0]) || m[0] <= last ||
+        typeof m[1] !== "string" || !VALID_DIRS.has(m[1])) return "invalid moves";
+    last = m[0];
+  }
+  if (!Array.isArray(pauses) || pauses.length > MAX_PAUSES) return "invalid pauses";
+  let lastPause = -1;
+  for (const p of pauses) {
+    if (!Array.isArray(p) || p.length !== 2 || !Number.isInteger(p[0]) || p[0] < lastPause ||
+        !Number.isInteger(p[1]) || p[1] < 0 || p[1] > GAME_TTL_MS) return "invalid pauses";
+    lastPause = p[0];
+  }
+  return null;
+}
+const GAME_ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+async function hashIp(request) {
+  const ip = request.headers.get("CF-Connecting-IP") || "unknown";
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode("feh.re:" + ip));
+  return Array.from(new Uint8Array(digest).slice(0, 8), (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
 function sanitizeClientId(v) {
   if (typeof v !== "string") return null;
   const s = v.trim();
@@ -1157,21 +1468,49 @@ export default {
       catch (e) { return json({ entries: [] }); }
     }
 
-    // ---- Öffentlich: Punktzahl einreichen ----
+    // ---- Öffentlich: Runde starten (Server vergibt ID + Seed) ----
+    if (pathname === "/api/game/start" && request.method === "POST") {
+      try {
+        const res = await stub.startGame(await hashIp(request));
+        if (res.error) return json(res, 429);
+        return json(res);
+      } catch (e) {
+        return json({ error: "storage error" }, 503);
+      }
+    }
+
+    // ---- Öffentlich: Runde einreichen (Server spielt nach und rechnet selbst) ----
+    if (pathname === "/api/game/finish" && request.method === "POST") {
+      const len = Number(request.headers.get("content-length") || 0);
+      if (len > MAX_FINISH_BODY_BYTES) return json({ error: "too large" }, 413);
+      let body;
+      try { body = await request.json(); } catch (e) { return json({ error: "invalid json" }, 400); }
+      if (typeof body.gameId !== "string" || !GAME_ID_RE.test(body.gameId)) return json({ error: "invalid gameId" }, 400);
+      try {
+        const res = await stub.finishGame(body.gameId, body.moves, body.pauses);
+        return res.error ? json(res, 400) : json(res);
+      } catch (e) {
+        return json({ error: "storage error" }, 503);
+      }
+    }
+
+    // ---- Öffentlich: Leaderboard-Eintrag (nur aus bestätigter Runde) ----
+    // Eine Punktzahl im Request wird bewusst ignoriert.
     if (pathname === "/api/score" && request.method === "POST") {
       let body;
       try { body = await request.json(); } catch (e) { return json({ error: "invalid json" }, 400); }
       const clientId = sanitizeClientId(body.clientId);
       if (!clientId) return json({ error: "invalid clientId" }, 400);
       const nickname = sanitizeNickname(body.nickname);
-      const score = Number(body.score);
-      if (!Number.isInteger(score) || score < 0 || score > MAX_SCORE) {
-        return json({ error: "invalid score" }, 400);
-      }
       const optIn = body.optIn === true;
+      let gameId = null;
+      if (body.gameId !== undefined && body.gameId !== null) {
+        if (typeof body.gameId !== "string" || !GAME_ID_RE.test(body.gameId)) return json({ error: "invalid gameId" }, 400);
+        gameId = body.gameId;
+      }
       try {
-        const entries = await stub.submitScore(clientId, nickname, score, optIn);
-        return json({ entries });
+        const res = await stub.claimScore(clientId, nickname, optIn, gameId);
+        return res.error ? json(res, 400) : json(res);
       } catch (e) {
         return json({ error: "storage error" }, 503);
       }
@@ -1252,6 +1591,6 @@ export default {
     }
 
     // ---- Hauptseite ----
-    return new Response(HTML, { headers: { "content-type": "text/html;charset=UTF-8" } });
+    return new Response(PAGE_HTML, { headers: { "content-type": "text/html;charset=UTF-8" } });
   },
 };
