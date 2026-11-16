@@ -1,5 +1,9 @@
 import { DurableObject } from "cloudflare:workers";
 
+// Spielfeld 14 x 14 = 196 Felder, Start mit 3 Segmenten -> maximal 193 Punkte.
+// Alles darüber kann nicht gespielt worden sein.
+const MAX_SCORE = 14 * 14 - 3;
+
 // Hinweis: Das Client-Script unten nutzt bewusst keine Backticks und kein "${...}",
 // damit es sicher in diesem Template-Literal stehen kann.
 const HTML = `<!DOCTYPE html>
@@ -963,7 +967,8 @@ export class Counter extends DurableObject {
   // ---- Leaderboard ----
   topScores(limit) {
     return this.sql.exec(
-      "SELECT nickname, score FROM leaderboard ORDER BY score DESC, updated_at ASC LIMIT ?", limit || 10
+      "SELECT nickname, score FROM leaderboard WHERE score <= ? ORDER BY score DESC, updated_at ASC LIMIT ?",
+      MAX_SCORE, limit || 10
     ).toArray();
   }
   allScores() {
@@ -1159,7 +1164,10 @@ export default {
       const clientId = sanitizeClientId(body.clientId);
       if (!clientId) return json({ error: "invalid clientId" }, 400);
       const nickname = sanitizeNickname(body.nickname);
-      const score = clampInt(body.score, 0, 9999, 0);
+      const score = Number(body.score);
+      if (!Number.isInteger(score) || score < 0 || score > MAX_SCORE) {
+        return json({ error: "invalid score" }, 400);
+      }
       const optIn = body.optIn === true;
       try {
         const entries = await stub.submitScore(clientId, nickname, score, optIn);
