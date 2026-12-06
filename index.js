@@ -822,10 +822,13 @@ const HTML = `<!DOCTYPE html>
 </body>
 </html>`;
 
-// Hauptseite mit eingesetztem Snake-Kern (derselbe Code, den der Server zum Nachspielen nutzt)
+// Hauptseite mit eingesetztem Snake-Kern (derselbe Code, den der Server zum Nachspielen nutzt).
+// wrangler bündelt mit esbuild und "keep_names", das fügt in den Quelltext Aufrufe wie
+// __name(fn, "fn") ein. Im Browser gibt es __name nicht, deshalb ein leerer Ersatz davor.
 const PAGE_HTML = HTML.replace(
   "/*SNAKE_CORE*/",
-  () => "var snakeCore = (" + createSnakeCore.toString() + ")();"
+  () => "var __name = __name || function (f) { return f; };\n" +
+    "var snakeCore = (" + createSnakeCore.toString() + ")();"
 );
 
 const ADMIN_HTML = `<!DOCTYPE html>
