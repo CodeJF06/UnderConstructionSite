@@ -602,6 +602,7 @@ const HTML = `<!DOCTYPE html>
     var round = null;        // { gameId, tickMs, moves, pauses, ranked }
     var running = false, starting = false, paused = false;
     var pendingDir = null, loopTimer = null, countdownTimer = null, nextAt = 0, pauseStart = 0;
+    var startDir = null;     // erste Eingabe, wird nach dem Rundenstart als erster Zug genutzt
 
     function setNote(t) { noteEl.textContent = t || ''; }
     function curDirName() { return DIR_NAMES[g.dir.x + ',' + g.dir.y]; }
@@ -663,6 +664,12 @@ const HTML = `<!DOCTYPE html>
     function beginRound(seed) {
       g = snakeCore.newGame(seed);
       pendingDir = null;
+      // Richtung der Start-Eingabe übernehmen (außer 180°-Wende zur Startrichtung)
+      if (startDir) {
+        var sv = snakeCore.DIRS[startDir];
+        if (!(sv[0] === -g.dir.x && sv[1] === -g.dir.y)) pendingDir = startDir;
+        startDir = null;
+      }
       paused = false;
       scoreEl.textContent = 'Punkte: 0';
       draw();
@@ -755,7 +762,14 @@ const HTML = `<!DOCTYPE html>
 
     function turn(d) {
       if (!Object.prototype.hasOwnProperty.call(snakeCore.DIRS, d)) return;
-      if (!running) { if (game.classList.contains('open') && !starting) startRound(); return; }
+      // Steht das Spiel (frisch geöffnet oder nach Game over), startet die erste Eingabe die Runde.
+      // Die Runde wird erst jetzt beim Server angefordert, weil er die Spieldauer ab dem Start misst.
+      if (!running) {
+        if (!game.classList.contains('open')) return;
+        startDir = d;
+        if (!starting) startRound();
+        return;
+      }
       if (paused) return;
       var v = snakeCore.DIRS[d];
       if (v[0] === -g.dir.x && v[1] === -g.dir.y) return; // keine 180°-Wende
@@ -763,8 +777,14 @@ const HTML = `<!DOCTYPE html>
     }
     function openGame() {
       game.classList.add('open');
-      draw();
-      startRound();
+      running = false;
+      startDir = null;
+      // Vorschau: Startposition der Schlange, Futter kommt mit dem Rundenstart
+      g = snakeCore.newGame(0);
+      g.food = null;
+      scoreEl.textContent = 'Punkte: 0';
+      setNote('');
+      draw('Bereit?', 'Pfeiltaste, WASD oder Tippen zum Start');
       loadLeaderboard();
       game.scrollIntoView({ behavior: 'smooth', block: 'center' });
     }
@@ -772,6 +792,7 @@ const HTML = `<!DOCTYPE html>
       game.classList.remove('open');
       running = false;
       paused = false;
+      startDir = null;
       stopLoop();
       closeLbForm();
     }
