@@ -12,6 +12,7 @@ Cloudflare Worker `underconstruction`, liefert die Startseite von feh.re: Balken
   - HTML der Seite (`HTML` → `PAGE_HTML`) und `ADMIN_HTML`
   - Durable Object `Counter` (SQLite, Binding `COUNTER`, Instanz `"global"`)
   - Router in `fetch` am Dateiende
+- `butter-chicken.html`: Rezeptseite unter `/butter-chicken`, wird in `index.js` als Text importiert
 - API-Routen:
   - `/api/visit`, `/api/config`, `/api/leaderboard`
   - `/api/game/start`, `/api/game/finish`, `/api/score`

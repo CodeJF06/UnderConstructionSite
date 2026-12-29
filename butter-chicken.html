@@ -1,0 +1,681 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Express Butter Chicken & Garlic Naan | Rezept</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Playfair Display & Plus Jakarta Sans / Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,600;0,700;1,600&display=swap" rel="stylesheet">
+    <!-- Tailwind Custom Configuration -->
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        serif: ['"Playfair Display"', 'serif'],
+                    },
+                    colors: {
+                        cream: '#FAF6F0',
+                        card: '#FFFFFF',
+                        saffron: '#D97706',
+                        terracotta: '#C2410C',
+                        spice: '#9A3412',
+                        charcoal: '#292524',
+                        muted: '#78716C',
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Custom Checkbox Styling & Print Optimizations */
+        body {
+            background-color: #FAF6F0;
+            color: #292524;
+            -webkit-font-smoothing: antialiased;
+        }
+        
+        .ingredient-checkbox:checked + span {
+            text-decoration: line-through;
+            color: #A8A29E;
+        }
+        
+        .ingredient-checkbox:checked ~ .ingredient-qty {
+            color: #A8A29E;
+        }
+
+        /* Hide print button and interactive controls when printing */
+        @media print {
+            body {
+                background-color: #FFFFFF;
+            }
+            .no-print {
+                display: none !important;
+            }
+            .print-shadow-none {
+                box-shadow: none !important;
+                border: 1px solid #E7E5E4 !important;
+            }
+        }
+    </style>
+</head>
+<body class="font-sans antialiased selection:bg-amber-200 selection:text-charcoal pb-16">
+
+    <!-- Top Navigation / Action Bar -->
+    <nav class="sticky top-0 z-30 bg-cream/90 backdrop-blur-md border-b border-amber-900/10 no-print">
+        <div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+            <div class="flex items-center gap-2">
+                <span class="text-xl" role="img" aria-label="Curry">🍛</span>
+                <span class="font-serif font-bold text-lg text-charcoal tracking-tight">Küchenliebe</span>
+            </div>
+            <div class="flex items-center gap-3">
+                <button onclick="resetCheckboxes()" class="text-xs sm:text-sm font-medium text-muted hover:text-terracotta transition-colors px-3 py-2 rounded-lg hover:bg-amber-100/50 cursor-pointer">
+                    Häkchen zurücksetzen
+                </button>
+                <button onclick="window.print()" class="inline-flex items-center gap-2 bg-charcoal hover:bg-terracotta text-white text-xs sm:text-sm font-medium px-4 py-2 rounded-full transition-all shadow-sm hover:shadow cursor-pointer">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"></path>
+                    </svg>
+                    <span>Drucken</span>
+                </button>
+            </div>
+        </div>
+    </nav>
+
+    <main class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 pt-8 sm:pt-12">
+        
+        <!-- Hero Section -->
+        <header class="bg-card rounded-3xl overflow-hidden shadow-xl shadow-amber-900/5 border border-amber-900/10 print-shadow-none mb-10">
+            <div class="grid grid-cols-1 lg:grid-cols-12">
+                
+                <!-- Left: Hero Image -->
+                <div class="lg:col-span-6 relative min-h-[280px] sm:min-h-[360px] lg:min-h-full bg-gradient-to-br from-amber-600 via-orange-600 to-red-800 overflow-hidden">
+                    <img 
+                        src="https://images.unsplash.com/photo-1603894584373-5ac82b2ae398?auto=format&fit=crop&w=1000&q=85" 
+                        alt="Cremiges Express Butter Chicken mit frischem Garlic Naan"
+                        class="w-full h-full object-cover object-center transition-transform duration-700 hover:scale-105"
+                        onerror="this.src='https://placehold.co/800x600/C2410C/FAF6F0?text=Express+Butter+Chicken'"
+                    >
+                    <div class="absolute inset-0 bg-gradient-to-t from-black/50 via-transparent to-transparent lg:hidden"></div>
+                    <span class="absolute top-4 left-4 bg-white/95 backdrop-blur-sm text-terracotta text-xs font-bold uppercase tracking-wider px-3 py-1.5 rounded-full shadow-sm">
+                        Signature Rezept
+                    </span>
+                </div>
+
+                <!-- Right: Title & Meta Badges -->
+                <div class="lg:col-span-6 p-6 sm:p-10 flex flex-col justify-center">
+                    <div class="flex items-center gap-2 text-saffron font-semibold text-xs sm:text-sm uppercase tracking-widest mb-3">
+                        <span>Cashew-Tomaten-Sauce</span>
+                        <span>•</span>
+                        <span>Kasuri Methi</span>
+                        <span>•</span>
+                        <span>Ohne Hefe</span>
+                    </div>
+                    
+                    <h1 class="font-serif text-3xl sm:text-4xl lg:text-5xl font-bold text-charcoal leading-tight mb-4">
+                        Butter Chicken & schnelles Garlic Naan
+                    </h1>
+                    
+                    <p class="text-muted text-sm sm:text-base leading-relaxed mb-8">
+                        Cremig, aromatisch und schnell gemacht: Zartes Joghurt-Hähnchen (wählbar aus Pfanne, Backofen oder Air Fryer) in einer samtigen Cashew-Tomaten-Sauce mit Kasuri Methi – dazu fluffiges Pfannen-Naan ohne Hefe, auf Wunsch gefüllt mit Käse.
+                    </p>
+
+                    <!-- Badges Grid -->
+                    <div class="grid grid-cols-3 gap-3 sm:gap-4 pt-6 border-t border-amber-900/10">
+                        <div class="bg-cream/80 rounded-2xl p-3 text-center">
+                            <span class="block text-lg mb-1">⏱️</span>
+                            <span class="block text-[11px] uppercase tracking-wider text-muted font-medium">Gesamtzeit</span>
+                            <span class="block text-sm sm:text-base font-bold text-charcoal">30–35 Min.</span>
+                        </div>
+                        <div class="bg-cream/80 rounded-2xl p-3 text-center">
+                            <span class="block text-lg mb-1">🍽️</span>
+                            <span class="block text-[11px] uppercase tracking-wider text-muted font-medium">Portionen</span>
+                            <span class="block text-sm sm:text-base font-bold text-charcoal"><span id="hero-servings">3</span></span>
+                        </div>
+                        <div class="bg-cream/80 rounded-2xl p-3 text-center">
+                            <span class="block text-lg mb-1">🔥</span>
+                            <span class="block text-[11px] uppercase tracking-wider text-muted font-medium">Schwierigkeit</span>
+                            <span class="block text-sm sm:text-base font-bold text-charcoal">Einfach</span>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+        </header>
+
+        <!-- Main Content Grid: Ingredients (Left) & Instructions (Right) -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+            
+            <!-- Ingredients Sidebar -->
+            <aside class="lg:col-span-5 space-y-6">
+                <div class="bg-card rounded-3xl p-6 sm:p-8 shadow-lg shadow-amber-900/5 border border-amber-900/10 print-shadow-none">
+                    
+                    <div class="flex flex-col sm:flex-row lg:flex-col xl:flex-row sm:items-center justify-between gap-4 pb-5 mb-6 border-b border-amber-900/10">
+                        <h2 class="font-serif text-2xl font-bold text-charcoal">Zutaten</h2>
+                        
+                        <!-- Serving Size Adjuster -->
+                        <div class="inline-flex items-center bg-cream rounded-full p-1 border border-amber-900/10 no-print self-start">
+                            <button onclick="changeServings(-1)" aria-label="Weniger Portionen" class="w-8 h-8 rounded-full flex items-center justify-center text-charcoal hover:bg-white hover:shadow-sm transition-all font-bold cursor-pointer">
+                                −
+                            </button>
+                            <span class="px-3 text-sm font-semibold text-charcoal whitespace-nowrap">
+                                <span id="servings-display">3</span> Portionen
+                            </span>
+                            <button onclick="changeServings(1)" aria-label="Mehr Portionen" class="w-8 h-8 rounded-full flex items-center justify-center text-charcoal hover:bg-white hover:shadow-sm transition-all font-bold cursor-pointer">
+                                +
+                            </button>
+                        </div>
+                    </div>
+                    <p class="text-xs text-muted -mt-4 mb-6">Basisrezept: <strong>3 Portionen</strong> Butter Chicken & <strong>4 Garlic Naans</strong>. Zum Abhaken einfach antippen.</p>
+
+                    <!-- Group 1: Hähnchen-Marinade -->
+                    <div class="mb-6">
+                        <h3 class="text-xs font-bold uppercase tracking-wider text-terracotta mb-3 flex items-center gap-2">
+                            <span class="w-2 h-2 rounded-full bg-terracotta"></span>
+                            Hähnchen & Turbo-Marinade
+                        </h3>
+                        <ul class="space-y-3" id="list-chicken">
+                            <!-- Dynamically populated via JS -->
+                        </ul>
+                    </div>
+
+                    <!-- Group 2: Samtige Cashew-Tomaten-Sauce -->
+                    <div class="mb-6">
+                        <h3 class="text-xs font-bold uppercase tracking-wider text-saffron mb-3 flex items-center gap-2">
+                            <span class="w-2 h-2 rounded-full bg-saffron"></span>
+                            Samtige Cashew-Tomaten-Sauce
+                        </h3>
+                        <ul class="space-y-3" id="list-sauce">
+                            <!-- Dynamically populated via JS -->
+                        </ul>
+                    </div>
+
+                    <!-- Group 3: Garnitur & Servieren -->
+                    <div class="mb-8">
+                        <h3 class="text-xs font-bold uppercase tracking-wider text-spice mb-3 flex items-center gap-2">
+                            <span class="w-2 h-2 rounded-full bg-spice"></span>
+                            Garnitur & Servieren
+                        </h3>
+                        <ul class="space-y-3" id="list-serve">
+                            <!-- Dynamically populated via JS -->
+                        </ul>
+                    </div>
+
+                    <!-- Divider -->
+                    <div class="border-t-2 border-dashed border-amber-900/10 my-6"></div>
+
+                    <!-- Group 4: Garlic Naan Teig -->
+                    <div class="mb-6">
+                        <div class="flex flex-col sm:flex-row lg:flex-col gap-3 mb-4">
+                            <h3 class="text-xs font-bold uppercase tracking-wider text-terracotta flex items-center gap-2">
+                                <span class="w-2 h-2 rounded-full bg-terracotta"></span>
+                                <span id="naan-ingredients-title">Garlic Naan – Teig</span> (<span id="naan-count">4</span> Stück)
+                            </h3>
+                            
+                            <!-- Cheese Naan Toggle -->
+                            <label for="cheese-naan-toggle" class="no-print flex items-center justify-between gap-3 bg-amber-50/90 hover:bg-amber-100/80 border border-amber-300/70 rounded-2xl px-3.5 py-2.5 cursor-pointer transition-all select-none">
+                                <div class="flex items-center gap-2.5">
+                                    <span class="text-base" role="img" aria-label="Käse">🧀</span>
+                                    <span class="text-xs sm:text-sm font-semibold text-charcoal">Mit Käse füllen <span class="text-muted font-normal">(Cheese Garlic Naan)</span></span>
+                                </div>
+                                <div class="relative flex-shrink-0">
+                                    <input type="checkbox" id="cheese-naan-toggle" onchange="toggleCheeseNaan()" class="sr-only peer">
+                                    <div class="w-10 h-5 bg-stone-300 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-stone-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-saffron"></div>
+                                </div>
+                            </label>
+                        </div>
+                        <ul class="space-y-3" id="list-naan-dough">
+                            <!-- Dynamically populated via JS -->
+                        </ul>
+                    </div>
+
+                    <!-- Group 5: Knoblauchbutter -->
+                    <div>
+                        <h3 class="text-xs font-bold uppercase tracking-wider text-saffron mb-3 flex items-center gap-2">
+                            <span class="w-2 h-2 rounded-full bg-saffron"></span>
+                            Knoblauchbutter für das Naan
+                        </h3>
+                        <ul class="space-y-3" id="list-naan-butter">
+                            <!-- Dynamically populated via JS -->
+                        </ul>
+                    </div>
+
+                </div>
+            </aside>
+
+            <!-- Instructions & Timeline Column -->
+            <section class="lg:col-span-7 space-y-8">
+                
+                <!-- Visual Kitchen Timing Timeline -->
+                <div class="bg-gradient-to-br from-amber-900 to-spice text-white rounded-3xl p-6 sm:p-8 shadow-xl shadow-amber-900/15 print-shadow-none">
+                    <div class="flex items-center gap-3 mb-6">
+                        <div class="w-10 h-10 rounded-full bg-white/15 flex items-center justify-center text-xl">
+                            ⏱️
+                        </div>
+                        <div>
+                            <h2 class="font-serif text-xl sm:text-2xl font-bold">Küchen-Timing</h2>
+                            <p class="text-amber-100/90 text-xs sm:text-sm">So wird alles gleichzeitig heiß und knusprig fertig</p>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                        <div class="bg-white/10 backdrop-blur-sm rounded-2xl p-4 border border-white/15">
+                            <span class="inline-block text-xs font-bold uppercase tracking-wider bg-amber-400 text-charcoal px-2.5 py-0.5 rounded-full mb-2">
+                                Min. 0–15
+                            </span>
+                            <p class="text-sm leading-relaxed text-amber-50">
+                                Hähnchen marinieren & garen (Pfanne, Ofen oder Air Fryer). Parallel Cashew-Tomaten-Sauce 10 Min. köcheln lassen.
+                            </p>
+                        </div>
+                        <div class="bg-white/10 backdrop-blur-sm rounded-2xl p-4 border border-white/15">
+                            <span class="inline-block text-xs font-bold uppercase tracking-wider bg-amber-400 text-charcoal px-2.5 py-0.5 rounded-full mb-2">
+                                Min. 15–25
+                            </span>
+                            <p class="text-sm leading-relaxed text-amber-50">
+                                Während die Sauce köchelt, den Naan-Teig kneten und ausrollen. Dann Sauce fein pürieren & Gewürzbutter anrösten.
+                            </p>
+                        </div>
+                        <div class="bg-white/10 backdrop-blur-sm rounded-2xl p-4 border border-white/15">
+                            <span class="inline-block text-xs font-bold uppercase tracking-wider bg-amber-400 text-charcoal px-2.5 py-0.5 rounded-full mb-2">
+                                Min. 25–35
+                            </span>
+                            <p class="text-sm leading-relaxed text-amber-50">
+                                Hähnchen 5 Min. in der Sauce ziehen lassen, während die Naan-Fladen in der zweiten Pfanne backen. Alles heiß servieren!
+                            </p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Step-by-step: Butter Chicken -->
+                <div class="bg-card rounded-3xl p-6 sm:p-8 shadow-lg shadow-amber-900/5 border border-amber-900/10 print-shadow-none">
+                    <h2 class="font-serif text-2xl sm:text-3xl font-bold text-charcoal mb-6 flex items-center gap-3">
+                        <span class="text-2xl">🍛</span>
+                        Zubereitung: Butter Chicken
+                    </h2>
+
+                    <ol class="space-y-6">
+                        <li class="flex gap-4">
+                            <span class="flex-shrink-0 w-8 h-8 rounded-full bg-cream border border-saffron/40 text-terracotta font-bold text-sm flex items-center justify-center">1</span>
+                            <div>
+                                <h3 class="font-bold text-charcoal mb-1">Turbo-Marinade</h3>
+                                <p class="text-muted text-sm sm:text-base leading-relaxed">
+                                    Hähnchenstücke in einer Schüssel mit griechischem Joghurt, Zitronen-/Limettensaft, Ingwer-Knoblauch-Paste, Garam Masala, Kashmiri Chilipulver (oder Paprika + Cayenne), Salz und Öl vermengen. Kurz <strong>10–15 Minuten</strong> stehen lassen, während du die Sauce vorbereitest.
+                                </p>
+                            </div>
+                        </li>
+                        <li class="flex gap-4">
+                            <span class="flex-shrink-0 w-8 h-8 rounded-full bg-cream border border-saffron/40 text-terracotta font-bold text-sm flex items-center justify-center">2</span>
+                            <div class="w-full">
+                                <h3 class="font-bold text-charcoal mb-2">Hähnchen garen (Methode wählen)</h3>
+                                <!-- Interactive Method Tabs -->
+                                <div class="flex flex-wrap gap-2 mb-3 no-print">
+                                    <button onclick="selectMethod('pan')" id="tab-pan" class="px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-semibold transition-all bg-terracotta text-white shadow-sm cursor-pointer">
+                                        🍳 Pfanne (ohne Airfryer)
+                                    </button>
+                                    <button onclick="selectMethod('oven')" id="tab-oven" class="px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-semibold transition-all bg-cream text-charcoal hover:bg-amber-100 cursor-pointer">
+                                        🔥 Backofen
+                                    </button>
+                                    <button onclick="selectMethod('airfryer')" id="tab-airfryer" class="px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-semibold transition-all bg-cream text-charcoal hover:bg-amber-100 cursor-pointer">
+                                        💨 Air Fryer
+                                    </button>
+                                </div>
+                                <!-- Tab Panels -->
+                                <div id="panel-pan" class="bg-cream/70 rounded-2xl p-4 border border-amber-900/10 text-sm text-charcoal/90 leading-relaxed">
+                                    <strong class="block text-terracotta mb-1">Pfannen-Methode (ca. 5–7 Min., am schnellsten):</strong>
+                                    Große Pfanne stark erhitzen und <strong>1 EL Öl</strong> hineingeben. Die marinierten Stücke <strong>mit etwas Abstand</strong> (lieber in 2 Durchgängen!) je Seite 2–3 Min. scharf anbraten, bis leichte Röstaromen entstehen. Überschüssigen Joghurt nicht komplett abtupfen, aber das Fleisch nicht darin schwimmen lassen. Rausnehmen und dieselbe Pfanne direkt für die Sauce nutzen.
+                                </div>
+                                <div id="panel-oven" class="hidden bg-cream/70 rounded-2xl p-4 border border-amber-900/10 text-sm text-charcoal/90 leading-relaxed">
+                                    <strong class="block text-terracotta mb-1">Backofen-Methode (ca. 15–18 Min., sehr entspannt):</strong>
+                                    Backofen auf <strong>210–220 °C (Ober-/Unterhitze oder Umluft)</strong> vorheizen. Das marinierte Hähnchen mit etwas Abstand auf ein mit Backpapier ausgelegtes Blech legen und ca. 15–18 Min. backen (nach der Hälfte wenden). Für leicht angeröstete „Tandoori“-Ränder in den letzten 2–3 Min. die <strong>Grillfunktion</strong> zuschalten.
+                                </div>
+                                <div id="panel-airfryer" class="hidden bg-cream/70 rounded-2xl p-4 border border-amber-900/10 text-sm text-charcoal/90 leading-relaxed">
+                                    <strong class="block text-terracotta mb-1">Air-Fryer-Methode (ca. 14–16 Min.):</strong>
+                                    Das marinierte Hähnchen bei <strong>180 °C für 14–16 Minuten</strong> in den Air Fryer geben (nach der Hälfte einmal kräftig schütteln). Es soll außen leichte Röstaromen bekommen und zu ca. 80–90 % gar sein.
+                                </div>
+                            </div>
+                        </li>
+                        <li class="flex gap-4">
+                            <span class="flex-shrink-0 w-8 h-8 rounded-full bg-cream border border-saffron/40 text-terracotta font-bold text-sm flex items-center justify-center">3</span>
+                            <div>
+                                <h3 class="font-bold text-charcoal mb-1">Cashew-Tomaten-Basis köcheln</h3>
+                                <p class="text-muted text-sm sm:text-base leading-relaxed">
+                                    <strong>20 g Butter</strong> (erste Hälfte) in der Pfanne oder einem Topf schmelzen. Zwiebeln, Knoblauch, Ingwer, Cashews und getrocknete Chilis (plus optional Kardamomkapseln & Lorbeerblatt) 3–4 Minuten anschwitzen. Passierte Tomaten und einen kleinen Schuss Wasser dazugeben und alles <strong>10 Minuten</strong> köcheln lassen, bis die Cashews weich sind.
+                                </p>
+                            </div>
+                        </li>
+                        <li class="flex gap-4">
+                            <span class="flex-shrink-0 w-8 h-8 rounded-full bg-cream border border-saffron/40 text-terracotta font-bold text-sm flex items-center justify-center">4</span>
+                            <div>
+                                <h3 class="font-bold text-charcoal mb-1">Fein pürieren</h3>
+                                <p class="text-muted text-sm sm:text-base leading-relaxed">
+                                    Falls verwendet, Lorbeerblatt und Kardamomkapseln herausfischen. Die Sauce mit einem Pürierstab (oder im Mixer) <strong>richtig fein pürieren</strong>, bis sie komplett samtig ist. Durch die passierten Tomaten kannst du dir das aufwendige Sieben sparen!
+                                </p>
+                            </div>
+                        </li>
+                        <li class="flex gap-4">
+                            <span class="flex-shrink-0 w-8 h-8 rounded-full bg-cream border border-saffron/40 text-terracotta font-bold text-sm flex items-center justify-center">5</span>
+                            <div>
+                                <h3 class="font-bold text-charcoal mb-1">Das Restaurant-Finish</h3>
+                                <p class="text-muted text-sm sm:text-base leading-relaxed">
+                                    Die restlichen <strong>20 g Butter</strong> in der Pfanne schmelzen. <strong>1 TL Garam Masala</strong> und <strong>½ TL Kashmiri Chilipulver</strong> (bzw. Paprikapulver) darin 20–30 Sekunden sanft anrösten, bis es intensiv duftet und sich die Butter schön rot färbt.
+                                </p>
+                            </div>
+                        </li>
+                        <li class="flex gap-4">
+                            <span class="flex-shrink-0 w-8 h-8 rounded-full bg-cream border border-saffron/40 text-terracotta font-bold text-sm flex items-center justify-center">6</span>
+                            <div>
+                                <h3 class="font-bold text-charcoal mb-1">Vereinen & Kasuri Methi</h3>
+                                <p class="text-muted text-sm sm:text-base leading-relaxed">
+                                    Die pürierte Sauce zurück in die Pfanne gießen, Sahne und Honig/Zucker einrühren. Das gegarte Hähnchen (inkl. eventuell ausgetretenem Fleischsaft) dazugeben und alles <strong>5 Minuten</strong> offen sanft köcheln lassen. Zum Schluss <strong>Kasuri Methi</strong> zwischen den Handflächen zerreiben, über das Curry streuen, umrühren und mit Salz abschmecken.
+                                </p>
+                            </div>
+                        </li>
+                    </ol>
+
+                    <!-- Pro Tip Box -->
+                    <div class="mt-8 bg-cream rounded-2xl p-5 border-l-4 border-saffron flex gap-3.5">
+                        <span class="text-xl flex-shrink-0">💡</span>
+                        <p class="text-sm text-charcoal/90 leading-relaxed">
+                            <strong class="text-charcoal">Pfannen-Tipp ohne Airfryer:</strong> Wenn du in derselben Pfanne erst das Hähnchen brätst und danach die Sauce ansetzt, lösen sich die feinen Röstaromen am Pfannenboden direkt in der Butter und geben dem Butter Chicken noch mehr Tiefe!
+                        </p>
+                    </div>
+                </div>
+
+                <!-- Step-by-step: Garlic Naan -->
+                <div class="bg-card rounded-3xl p-6 sm:p-8 shadow-lg shadow-amber-900/5 border border-amber-900/10 print-shadow-none">
+                    <div class="flex flex-wrap items-center justify-between gap-3 mb-6">
+                        <h2 class="font-serif text-2xl sm:text-3xl font-bold text-charcoal flex items-center gap-3">
+                            <span class="text-2xl">🫓</span>
+                            <span id="naan-section-title">Zubereitung: Schnelles Garlic Naan</span>
+                        </h2>
+                        <span id="cheese-badge" class="hidden inline-flex items-center gap-1.5 bg-amber-100 text-spice border border-amber-300/80 text-xs font-bold uppercase tracking-wider px-3 py-1 rounded-full">
+                            🧀 Mit Käsefüllung
+                        </span>
+                    </div>
+
+                    <ol class="space-y-6">
+                        <li class="flex gap-4">
+                            <span class="flex-shrink-0 w-8 h-8 rounded-full bg-cream border border-saffron/40 text-terracotta font-bold text-sm flex items-center justify-center">1</span>
+                            <div>
+                                <h3 class="font-bold text-charcoal mb-1">Teig kneten</h3>
+                                <p class="text-muted text-sm sm:text-base leading-relaxed">
+                                    Mehl, Backpulver und Salz in einer Schüssel mischen. Den Joghurt dazugeben und alles kurz zu einem weichen, geschmeidigen Teig verkneten (dauert ca. 2 Minuten). Falls er klebt, einfach minimal Mehl dazugeben; falls er zu trocken ist, 1–2 EL warmes Wasser einarbeiten.
+                                </p>
+                            </div>
+                        </li>
+                        <li class="flex gap-4">
+                            <span class="flex-shrink-0 w-8 h-8 rounded-full bg-cream border border-saffron/40 text-terracotta font-bold text-sm flex items-center justify-center">2</span>
+                            <div>
+                                <h3 class="font-bold text-charcoal mb-1" id="naan-step2-title">Formen</h3>
+                                <p class="text-muted text-sm sm:text-base leading-relaxed" id="naan-step2-desc">
+                                    Den Teig in 4 Portionen teilen, jeweils zu einer Kugel formen und auf einer leicht bemehlten Arbeitsfläche dünn (ca. 3–4 mm) oval oder rund ausrollen – oder einfach mit den Händen plattdrücken.
+                                </p>
+                            </div>
+                        </li>
+                        <li class="flex gap-4">
+                            <span class="flex-shrink-0 w-8 h-8 rounded-full bg-cream border border-saffron/40 text-terracotta font-bold text-sm flex items-center justify-center">3</span>
+                            <div>
+                                <h3 class="font-bold text-charcoal mb-1">Knoblauchbutter vorbereiten</h3>
+                                <p class="text-muted text-sm sm:text-base leading-relaxed">
+                                    Butter in einem kleinen Topf (oder kurz in der Mikrowelle) schmelzen und den fein gehackten Knoblauch, eine Prise Salz sowie optional Kräuter einrühren.
+                                </p>
+                            </div>
+                        </li>
+                        <li class="flex gap-4">
+                            <span class="flex-shrink-0 w-8 h-8 rounded-full bg-cream border border-saffron/40 text-terracotta font-bold text-sm flex items-center justify-center">4</span>
+                            <div>
+                                <h3 class="font-bold text-charcoal mb-1">In der Pfanne backen</h3>
+                                <p class="text-muted text-sm sm:text-base leading-relaxed" id="naan-step4-desc">
+                                    Eine beschichtete oder gusseiserne Pfanne <strong>ohne Öl</strong> auf mittlerer bis hoher Stufe heiß werden lassen. Die Fladen nacheinander jeweils ca. <strong>1,5–2 Minuten pro Seite</strong> backen, bis sie Blasen werfen und schöne braune Flecken bekommen.
+                                </p>
+                            </div>
+                        </li>
+                        <li class="flex gap-4">
+                            <span class="flex-shrink-0 w-8 h-8 rounded-full bg-cream border border-saffron/40 text-terracotta font-bold text-sm flex items-center justify-center">5</span>
+                            <div>
+                                <h3 class="font-bold text-charcoal mb-1">Bestreichen & genießen</h3>
+                                <p class="text-muted text-sm sm:text-base leading-relaxed">
+                                    Das heiße Naan direkt nach dem Herausnehmen großzügig mit der Knoblauchbutter bepinseln (oder mit einem Löffel darauf verstreichen) und sofort servieren.
+                                </p>
+                            </div>
+                        </li>
+                    </ol>
+                </div>
+
+            </section>
+        </div>
+    </main>
+
+    <!-- Footer -->
+    <footer class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 mt-14 text-center text-muted text-xs no-print">
+        <p>Guten Appetit! Rezept für Express Butter Chicken & schnelles Pfannen-Garlic-Naan.</p>
+    </footer>
+
+    <!-- Interactive JavaScript -->
+    <script>
+        // Base recipe serves 3 portions Butter Chicken & 4 Garlic Naans
+        let baseServings = 3;
+        let currentServings = 3;
+        let isCheeseNaan = false;
+
+        // Structured ingredient lists with EVERYTHING included
+        const ingredients = {
+            chicken: [
+                { qty: 500, unit: 'g', name: 'Hähnchenoberkeulen o. Knochen (oder Hähnchenbrust), gewürfelt' },
+                { qty: 2, unit: 'EL', name: 'Naturjoghurt (am besten griechischer)' },
+                { qty: 1, unit: 'EL', name: 'Zitronen- oder Limettensaft' },
+                { qty: 1, unit: 'EL', name: 'Ingwer-Knoblauch-Paste (oder je 1 TL fein gerieben)' },
+                { qty: 1, unit: 'TL', name: 'Garam Masala' },
+                { qty: 1, unit: 'TL', name: 'Kashmiri Chilipulver (oder 1 TL Paprika edelsüß + 1 Prise Cayenne)' },
+                { qty: 0.5, unit: 'TL', name: 'Salz' },
+                { qty: 1, unit: 'EL', name: 'neutrales Öl (für Marinade) + ggf. 1 EL zum Anbraten in der Pfanne' }
+            ],
+            sauce: [
+                { qty: 40, unit: 'g', name: 'Butter (in zwei Portionen à 20 g teilen)' },
+                { qty: 1, unit: '', name: 'Zwiebel, grob gewürfelt' },
+                { qty: 2.5, unit: '', name: 'Knoblauchzehen, grob gehackt' },
+                { qty: 1, unit: '', name: 'daumengroßes Stück Ingwer, grob gehackt' },
+                { qty: 15, unit: 'g', name: 'Cashews, ungesalzen (ca. 10–12 Stück)' },
+                { qty: 400, unit: 'g', name: 'passierte Tomaten' },
+                { qty: 1, unit: 'Schuss', name: 'Wasser (für die Sauce)' },
+                { qty: 2, unit: '', name: 'getrocknete rote Chilis (oder ½ TL Chiliflocken)' },
+                { qty: 3, unit: '', name: 'grüne Kardamomkapseln (optional, vor Pürieren entfernen)' },
+                { qty: 1, unit: '', name: 'Lorbeerblatt (optional, vor Pürieren entfernen)' },
+                { qty: 1, unit: 'TL', name: 'Garam Masala (für das Butter-Finish)' },
+                { qty: 0.5, unit: 'TL', name: 'Kashmiri Chilipulver / Paprikapulver (für das Butter-Finish)' },
+                { qty: 100, unit: 'ml', name: 'Sahne (oder Kochsahne)' },
+                { qty: 1, unit: 'TL', name: 'Honig oder brauner Zucker' },
+                { qty: 1, unit: 'TL', name: 'Kasuri Methi (getrocknete Bockshornkleeblätter – Gamechanger!)' },
+                { qty: null, unit: '', name: 'Salz zum Abschmecken' }
+            ],
+            serve: [
+                { qty: null, unit: '', name: 'Frischer Koriander zum Garnieren (optional)' },
+                { qty: null, unit: '', name: 'Ein kleiner Klecks Sahne (Swirl) für die Optik' },
+                { qty: null, unit: '', name: 'Basmatireis (optional, falls nicht nur Naan)' }
+            ],
+            naanDough: [
+                { qty: 200, unit: 'g', name: 'Weizenmehl (Type 405 oder 550)' },
+                { qty: 1, unit: 'TL', name: 'Backpulver' },
+                { qty: 0.5, unit: 'TL', name: 'Salz' },
+                { qty: 150, unit: 'g', name: 'Naturjoghurt (3,5 % oder griechisch)' },
+                { qty: 1.5, unit: 'EL', name: 'warmes Wasser (nach Bedarf, 1–2 EL)' }
+            ],
+            naanCheese: { qty: 140, unit: 'g', name: 'geriebener Mozzarella oder Cheddar-Mix (für die Füllung)' },
+            naanButter: [
+                { qty: 40, unit: 'g', name: 'Butter (geschmolzen)' },
+                { qty: 2, unit: '', name: 'Knoblauchzehen, sehr fein gehackt oder gepresst' },
+                { qty: 1, unit: 'Prise', name: 'Salz' },
+                { qty: 1, unit: 'EL', name: 'gehackter Koriander oder Petersilie (optional)' }
+            ]
+        };
+
+        // Track checked items so they stay checked when scaling servings
+        const checkedItems = new Set();
+
+        /**
+         * Formats numbers cleanly (e.g., 0.5 -> ½, 1.5 -> 1½)
+         */
+        function formatNumber(num) {
+            if (num === null) return '';
+            const rounded = Math.round(num * 100) / 100;
+            if (rounded === 0.5) return '½';
+            if (rounded === 0.25) return '¼';
+            if (rounded === 0.75) return '¾';
+            if (Number.isInteger(rounded)) return rounded.toString();
+            const whole = Math.floor(rounded);
+            const frac = Math.round((rounded - whole) * 100) / 100;
+            if (frac === 0.5) return `${whole}½`;
+            return rounded.toString().replace('.', ',');
+        }
+
+        /**
+         * Renders a single ingredient list group
+         */
+        function renderGroup(elementId, list, groupKey) {
+            const ul = document.getElementById(elementId);
+            if (!ul) return;
+            ul.innerHTML = '';
+
+            const factor = currentServings / baseServings;
+
+            list.forEach((item, index) => {
+                const itemKey = `${groupKey}-${index}`;
+                const isChecked = checkedItems.has(itemKey);
+                const scaledQty = item.qty !== null ? formatNumber(item.qty * factor) : '';
+                const qtyString = scaledQty ? `${scaledQty} ${item.unit}`.trim() : '';
+
+                const li = document.createElement('li');
+                li.className = 'flex items-start gap-3 group';
+
+                const label = document.createElement('label');
+                label.className = 'flex items-start gap-3 cursor-pointer w-full select-none';
+
+                const input = document.createElement('input');
+                input.type = 'checkbox';
+                input.checked = isChecked;
+                input.className = 'ingredient-checkbox mt-1 w-4 h-4 rounded border-amber-900/30 text-terracotta focus:ring-saffron accent-terracotta cursor-pointer flex-shrink-0';
+                input.addEventListener('change', () => {
+                    if (input.checked) {
+                        checkedItems.add(itemKey);
+                    } else {
+                        checkedItems.delete(itemKey);
+                    }
+                });
+
+                const textSpan = document.createElement('span');
+                textSpan.className = 'text-sm text-charcoal leading-snug transition-colors';
+                if (qtyString) {
+                    textSpan.innerHTML = `<strong class="ingredient-qty font-semibold text-charcoal">${qtyString}</strong> ${item.name}`;
+                } else {
+                    textSpan.textContent = item.name;
+                }
+
+                label.appendChild(input);
+                label.appendChild(textSpan);
+                li.appendChild(label);
+                ul.appendChild(li);
+            });
+        }
+
+        /**
+         * Re-renders all ingredient lists and updates serving displays
+         */
+        function updateUI() {
+            const factor = currentServings / baseServings;
+            const naanCount = Math.max(1, Math.round(4 * factor));
+            document.getElementById('servings-display').textContent = currentServings;
+            document.getElementById('hero-servings').textContent = currentServings;
+            document.getElementById('naan-count').textContent = naanCount;
+
+            // Include cheese ingredient dynamically when Cheese Garlic Naan toggle is active
+            const activeNaanDough = isCheeseNaan
+                ? [...ingredients.naanDough, ingredients.naanCheese]
+                : ingredients.naanDough;
+
+            renderGroup('list-chicken', ingredients.chicken, 'chicken');
+            renderGroup('list-sauce', ingredients.sauce, 'sauce');
+            renderGroup('list-serve', ingredients.serve, 'serve');
+            renderGroup('list-naan-dough', activeNaanDough, 'naanDough');
+            renderGroup('list-naan-butter', ingredients.naanButter, 'naanButter');
+
+            // Update Naan headings, badge, and preparation steps dynamically
+            const naanIngTitle = document.getElementById('naan-ingredients-title');
+            const naanSectionTitle = document.getElementById('naan-section-title');
+            const cheeseBadge = document.getElementById('cheese-badge');
+            const step2Title = document.getElementById('naan-step2-title');
+            const step2Desc = document.getElementById('naan-step2-desc');
+            const step4Desc = document.getElementById('naan-step4-desc');
+
+            if (isCheeseNaan) {
+                naanIngTitle.textContent = 'Cheese Garlic Naan – Teig & Füllung';
+                naanSectionTitle.textContent = 'Zubereitung: Schnelles Cheese Garlic Naan';
+                cheeseBadge.classList.remove('hidden');
+                step2Title.textContent = 'Formen & mit Käse füllen';
+                step2Desc.innerHTML = `Den Teig in ${naanCount} Portionen teilen und zu Kugeln formen. Jede Kugel mit den Händen zu einem kleinen Fladen flachdrücken, <strong>eine großzügige Portion geriebenen Käse</strong> in die Mitte setzen, die Ränder über dem Käse gut verschließen und zusammendrücken. Anschließend auf einer leicht bemehlten Arbeitsfläche <strong>vorsichtig</strong> oval oder rund (ca. 5 mm dick) ausrollen, damit der Käse nicht herausdrückt.`;
+                step4Desc.innerHTML = 'Eine beschichtete oder gusseiserne Pfanne <strong>ohne Öl</strong> auf <strong>mittlerer Stufe</strong> (nicht zu heiß!) erhitzen. Die gefüllten Fladen nacheinander jeweils ca. <strong>2–2,5 Minuten pro Seite</strong> backen, bis sie goldbraune Flecken bekommen und der Käse innen vollständig geschmolzen ist.';
+            } else {
+                naanIngTitle.textContent = 'Garlic Naan – Teig';
+                naanSectionTitle.textContent = 'Zubereitung: Schnelles Garlic Naan';
+                cheeseBadge.classList.add('hidden');
+                step2Title.textContent = 'Formen';
+                step2Desc.innerHTML = `Den Teig in ${naanCount} Portionen teilen, jeweils zu einer Kugel formen und auf einer leicht bemehlten Arbeitsfläche dünn (ca. 3–4 mm) oval oder rund ausrollen – oder einfach mit den Händen plattdrücken.`;
+                step4Desc.innerHTML = 'Eine beschichtete oder gusseiserne Pfanne <strong>ohne Öl</strong> auf mittlerer bis hoher Stufe heiß werden lassen. Die Fladen nacheinander jeweils ca. <strong>1,5–2 Minuten pro Seite</strong> backen, bis sie Blasen werfen und schöne braune Flecken bekommen.';
+            }
+        }
+
+        /**
+         * Toggles the Cheese Garlic Naan mode on/off
+         */
+        function toggleCheeseNaan() {
+            const toggle = document.getElementById('cheese-naan-toggle');
+            isCheeseNaan = Boolean(toggle && toggle.checked);
+            updateUI();
+        }
+
+        /**
+         * Adjusts serving count between 1 and 12 portions
+         */
+        function changeServings(delta) {
+            const next = currentServings + delta;
+            if (next >= 1 && next <= 12) {
+                currentServings = next;
+                updateUI();
+            }
+        }
+
+        /**
+         * Switches between chicken cooking method tabs
+         */
+        function selectMethod(method) {
+            const methods = ['pan', 'oven', 'airfryer'];
+            methods.forEach(m => {
+                const tab = document.getElementById(`tab-${m}`);
+                const panel = document.getElementById(`panel-${m}`);
+                if (m === method) {
+                    tab.className = 'px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-semibold transition-all bg-terracotta text-white shadow-sm cursor-pointer';
+                    panel.classList.remove('hidden');
+                } else {
+                    tab.className = 'px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-semibold transition-all bg-cream text-charcoal hover:bg-amber-100 cursor-pointer';
+                    panel.classList.add('hidden');
+                }
+            });
+        }
+
+        /**
+         * Clears all checked ingredient boxes
+         */
+        function resetCheckboxes() {
+            checkedItems.clear();
+            updateUI();
+        }
+
+        // Initial render on load
+        window.addEventListener('DOMContentLoaded', updateUI);
+    </script>
+</body>
+</html>

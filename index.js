@@ -1,3 +1,5 @@
+import BUTTER_CHICKEN_HTML from "./butter-chicken.html";
+
 import { DurableObject } from "cloudflare:workers";
 
 // Spielfeld 14 x 14 = 196 Felder, Start mit 3 Segmenten -> maximal 193 Punkte.
@@ -1607,6 +1609,11 @@ export default {
       }
 
       return json({ error: "not found" }, 404);
+    }
+
+    // ---- Rezeptseite ----
+    if (pathname === "/butter-chicken" || pathname === "/butter-chicken/") {
+      return new Response(BUTTER_CHICKEN_HTML, { headers: { "content-type": "text/html;charset=UTF-8" } });
     }
 
     // ---- Admin-Oberfläche ----
