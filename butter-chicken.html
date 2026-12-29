@@ -4,34 +4,6 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Express Butter Chicken & Garlic Naan | Rezept</title>
-    <!-- Tailwind CSS -->
-    <script src="https://cdn.tailwindcss.com"></script>
-    <!-- Google Fonts: Playfair Display & Plus Jakarta Sans / Inter -->
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,600;0,700;1,600&display=swap" rel="stylesheet">
-    <!-- Tailwind Custom Configuration -->
-    <script>
-        tailwind.config = {
-            theme: {
-                extend: {
-                    fontFamily: {
-                        sans: ['Inter', 'sans-serif'],
-                        serif: ['"Playfair Display"', 'serif'],
-                    },
-                    colors: {
-                        cream: '#FAF6F0',
-                        card: '#FFFFFF',
-                        saffron: '#D97706',
-                        terracotta: '#C2410C',
-                        spice: '#9A3412',
-                        charcoal: '#292524',
-                        muted: '#78716C',
-                    }
-                }
-            }
-        }
-    </script>
     <style>
         /* Custom Checkbox Styling & Print Optimizations */
         body {
@@ -63,6 +35,7 @@
             }
         }
     </style>
+    <link rel="stylesheet" href="/butter-chicken-assets/style.css">
 </head>
 <body class="font-sans antialiased selection:bg-amber-200 selection:text-charcoal pb-16">
 
@@ -73,11 +46,11 @@
                 <span class="text-xl" role="img" aria-label="Curry">🍛</span>
                 <span class="font-serif font-bold text-lg text-charcoal tracking-tight">Küchenliebe</span>
             </div>
-            <div class="flex items-center gap-3">
-                <button onclick="resetCheckboxes()" class="text-xs sm:text-sm font-medium text-muted hover:text-terracotta transition-colors px-3 py-2 rounded-lg hover:bg-amber-100/50 cursor-pointer">
+            <div class="flex items-center gap-1 sm:gap-3">
+                <button onclick="resetCheckboxes()" class="text-xs sm:text-sm font-medium text-muted hover:text-terracotta transition-colors px-2 sm:px-3 py-2 rounded-lg hover:bg-amber-100/50 cursor-pointer">
                     Häkchen zurücksetzen
                 </button>
-                <button onclick="window.print()" class="inline-flex items-center gap-2 bg-charcoal hover:bg-terracotta text-white text-xs sm:text-sm font-medium px-4 py-2 rounded-full transition-all shadow-sm hover:shadow cursor-pointer">
+                <button onclick="window.print()" class="inline-flex items-center gap-2 bg-charcoal hover:bg-terracotta text-white text-xs sm:text-sm font-medium px-3 sm:px-4 py-2 rounded-full transition-all shadow-sm hover:shadow cursor-pointer">
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"></path>
                     </svg>
@@ -96,10 +69,9 @@
                 <!-- Left: Hero Image -->
                 <div class="lg:col-span-6 relative min-h-[280px] sm:min-h-[360px] lg:min-h-full bg-gradient-to-br from-amber-600 via-orange-600 to-red-800 overflow-hidden">
                     <img 
-                        src="https://images.unsplash.com/photo-1603894584373-5ac82b2ae398?auto=format&fit=crop&w=1000&q=85" 
+                        src="/butter-chicken-assets/foto.jpg" 
                         alt="Cremiges Express Butter Chicken mit frischem Garlic Naan"
                         class="w-full h-full object-cover object-center transition-transform duration-700 hover:scale-105"
-                        onerror="this.src='https://placehold.co/800x600/C2410C/FAF6F0?text=Express+Butter+Chicken'"
                     >
                     <div class="absolute inset-0 bg-gradient-to-t from-black/50 via-transparent to-transparent lg:hidden"></div>
                     <span class="absolute top-4 left-4 bg-white/95 backdrop-blur-sm text-terracotta text-xs font-bold uppercase tracking-wider px-3 py-1.5 rounded-full shadow-sm">

@@ -13,6 +13,8 @@ Cloudflare Worker `underconstruction`, liefert die Startseite von feh.re: Balken
   - Durable Object `Counter` (SQLite, Binding `COUNTER`, Instanz `"global"`)
   - Router in `fetch` am Dateiende
 - `butter-chicken.html`: Rezeptseite unter `/butter-chicken`, wird in `index.js` als Text importiert
+  - CSS, Schriften und Foto liegen in `public/butter-chicken-assets/` (Static Assets, `assets` in `wrangler.json`). Alles in `public/` ist öffentlich.
+  - Nach Änderungen an Klassen, `butter-chicken.css` oder `tailwind.config.js` das CSS neu bauen, sonst fehlen Stile: `npx tailwindcss@3.4.17 -i butter-chicken.css -o public/butter-chicken-assets/style.css --minify`
 - API-Routen:
   - `/api/visit`, `/api/config`, `/api/leaderboard`
   - `/api/game/start`, `/api/game/finish`, `/api/score`
